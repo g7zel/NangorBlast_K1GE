@@ -42,12 +42,28 @@ public class CliView implements View {
         frame.append(String.format("Nyawa: %d | Score: %d | Waktu: %d detik | Bomb: %s%s%n",
                 snapshot.lives(), snapshot.score(), snapshot.secondsLeft(),
                 snapshot.selectedBomb(), snapshot.remoteUnlocked() ? " (remote siap)" : ""));
+        if (snapshot.bossHealth() > 0) {
+            frame.append(String.format("Boss: %d/%d HP%s | Musuh tersisa: %d%n",
+                    snapshot.bossHealth(), snapshot.bossMaxHealth(),
+                    snapshot.bossVulnerable() ? " (RENTAN - serang!)" : " (tidak rentan)",
+                    snapshot.enemiesLeft()));
+        } else {
+            frame.append(String.format("Boss: kalah | Musuh tersisa: %d%n",
+                    snapshot.enemiesLeft()));
+        }
+        frame.append(snapshot.remoteUnlocked()
+                ? "Remote: siap -> tekan 3 pilih, B pasang, Q ledakkan"
+                : "Remote: belum ada -> ambil 'r' dulu").append(System.lineSeparator());
         switch (snapshot.state()) {
             case PLAYING -> {
                 if (!snapshot.message().isBlank()) {
                     frame.append(snapshot.message()).append(System.lineSeparator());
                 }
                 frame.append("WASD/Panah: gerak | B: bomb | 1/2/3: jenis bomb | Q: detonasi | P: pause")
+                        .append(System.lineSeparator());
+                frame.append("@ kamu | E musuh | B boss | D block hancur | # dinding | I es | X pintu keluar")
+                        .append(System.lineSeparator());
+                frame.append("1/2/3 bomb | * ledakan | ! warning boss | x serangan boss | r remote detonator")
                         .append(System.lineSeparator());
             }
             case PAUSED -> frame.append("-- PAUSE --").append(System.lineSeparator())

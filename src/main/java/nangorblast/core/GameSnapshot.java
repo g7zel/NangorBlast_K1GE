@@ -16,6 +16,10 @@ public record GameSnapshot(
         int secondsLeft,
         BombType selectedBomb,
         boolean remoteUnlocked,
+        int bossHealth,
+        int bossMaxHealth,
+        boolean bossVulnerable,
+        int enemiesLeft,
         List<String> map,
         String message) {
 

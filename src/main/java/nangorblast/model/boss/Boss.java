@@ -27,7 +27,7 @@ public abstract class Boss extends nangorblast.model.entity.Entity implements Up
     protected double attackCooldown = COOLDOWN_DURATION_MS / 1000.0;
     protected boolean vulnerable = false;
 
-    private long cooldownTimerMs = 0L;
+    private long cooldownTimerMs = COOLDOWN_DURATION_MS;
     private long warningTimerMs = 0L;
     private long attackActiveTimerMs = 0L;
     private long vulnerableTimerMs = 0L;

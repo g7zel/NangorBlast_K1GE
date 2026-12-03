@@ -25,6 +25,10 @@ import nangorblast.model.bomb.BombManager;
 import nangorblast.model.bomb.BombType;
 import nangorblast.model.bomb.Explosion;
 import nangorblast.model.bomb.ExplosionService;
+import nangorblast.model.boss.Boss;
+import nangorblast.model.enemy.ChaseEnemy;
+import nangorblast.model.enemy.Enemy;
+import nangorblast.model.enemy.Hatchling;
 import nangorblast.model.entity.Player;
 import nangorblast.model.map.GameMap;
 import nangorblast.model.map.IceMovement;
@@ -118,10 +122,15 @@ public final class GameEngine {
             mapData = data;
             map = freshMap;
             player = map.getPlayer();
+            for (Enemy enemy : freshMap.getEnemies()) {
+                enemy.setMap(freshMap);
+            }
+            freshMap.getBoss().setMap(freshMap);
             bombManager = new BombManager(freshMap);
             ExplosionService explosionService = new ExplosionService(freshMap);
             bombManager.addExplosionObserver(bomb -> {
                 Explosion explosion = explosionService.explode(bomb);
+                damageEnemies(explosion, bomb.getType());
                 if (explosion.hits(player.getPosition())) {
                     damagePlayer();
                 }
@@ -178,9 +187,16 @@ public final class GameEngine {
         }
         Set<Updatable> updated = Collections.newSetFromMap(new IdentityHashMap<>());
         updated.add(player);
+        Position playerPosition = player.getPosition();
         for (var enemy : map.getEnemies()) {
+            if (enemy instanceof ChaseEnemy chaser) {
+                chaser.setTargetPosition(playerPosition);
+            } else if (enemy instanceof Hatchling hatchling) {
+                hatchling.setTargetPosition(playerPosition);
+            }
             update(enemy, updated, deltaMs);
         }
+        map.getBoss().setPlayerPosition(playerPosition);
         update(map.getBoss(), updated, deltaMs);
         for (var bomb : map.getBombs()) {
             update(bomb, updated, deltaMs);
@@ -191,6 +207,7 @@ public final class GameEngine {
         for (Updatable updatable : List.copyOf(updatables)) {
             update(updatable, updated, deltaMs);
         }
+        applyContactDamage();
         map.cleanup();
         if (state != GameState.PLAYING) {
             return;
@@ -208,6 +225,81 @@ public final class GameEngine {
         if (state == GameState.PLAYING && object instanceof Updatable item
                 && updated.add(item)) {
             item.update(deltaMs);
+        }
+    }
+
+    /** Ledakan F03: damage musuh dan boss; boss hanya menerima damage saat rentan. */
+    private void damageEnemies(Explosion explosion, BombType bombType) {
+        for (Enemy enemy : List.copyOf(map.getEnemies())) {
+            if (!enemy.isActive() || !explosion.hits(enemy.getPosition())) {
+                continue;
+            }
+            enemy.onHit();
+            if (!enemy.isActive() && enemy.getScoreValue() > 0) {
+                events.publish(GameEvent.ENEMY_KILLED);
+            }
+        }
+
+        Boss boss = map.getBoss();
+        if (boss.isActive() && boss.isVulnerable() && explosion.hits(boss.getPosition())) {
+            boss.takeHit(bombType == BombType.PUMPED ? 2 : 1);
+            if (!boss.isActive()) {
+                events.publish(GameEvent.BOSS_KILLED);
+            }
+        }
+    }
+
+    /** Kontak player dengan Normal Enemy dan serangan boss (F01/F05). */
+    private void applyContactDamage() {
+        if (state != GameState.PLAYING || player.isInvulnerable()) {
+            return;
+        }
+        for (Enemy enemy : map.getEnemies()) {
+            if (enemy.isActive() && enemy.getPosition().equals(player.getPosition())) {
+                damagePlayer();
+                return;
+            }
+        }
+        Boss boss = map.getBoss();
+        if (boss.isActive() && boss.isAttackActive()
+                && boss.getActiveAttackCells().contains(player.getPosition())) {
+            damagePlayer();
+        }
+    }
+
+    /**
+     * Render map + penanda serangan boss: '!' saat warning, 'x' saat serangan aktif.
+     */
+    private List<String> renderMap() {
+        List<String> rows = mapRenderer == null ? map.render() : mapRenderer.get();
+        Boss boss = map.getBoss();
+        List<Position> warnings = boss.getWarningCells();
+        List<Position> attacks = boss.getActiveAttackCells();
+        if (warnings.isEmpty() && attacks.isEmpty()) {
+            return rows;
+        }
+        List<String> overlaid = new ArrayList<>(rows);
+        putSymbol(overlaid, warnings, '!');
+        putSymbol(overlaid, attacks, 'x');
+        return List.copyOf(overlaid);
+    }
+
+    private static void putSymbol(List<String> rows, List<Position> positions, char symbol) {
+        for (Position position : positions) {
+            if (position.row() < 0 || position.row() >= rows.size()) {
+                continue;
+            }
+            String row = rows.get(position.row());
+            if (position.col() < 0 || position.col() >= row.length()) {
+                continue;
+            }
+            char current = row.charAt(position.col());
+            if (current != '.' && current != 'I' && current != 'X') {
+                continue; // jangan menutupi player, enemy, boss, bomb, atau ledakan
+            }
+            StringBuilder line = new StringBuilder(row);
+            line.setCharAt(position.col(), symbol);
+            rows.set(position.row(), line.toString());
         }
     }
 
@@ -341,7 +433,11 @@ public final class GameEngine {
                 player == null ? 0 : score.getScore(), timer.getRemainingSeconds(),
                 player == null ? BombType.NORMAL : player.getSelectedBomb(),
                 player != null && player.isRemoteUnlocked(),
-                map == null ? List.of() : mapRenderer == null ? map.render() : mapRenderer.get(),
+                map == null ? 0 : map.getBoss().getHealth(),
+                map == null ? 0 : map.getBoss().getMaxHealth(),
+                map != null && map.getBoss().isActive() && map.getBoss().isVulnerable(),
+                map == null ? 0 : map.getEnemies().size(),
+                map == null ? List.of() : renderMap(),
                 message);
         if (!next.equals(snapshot)) {
             snapshot = next;

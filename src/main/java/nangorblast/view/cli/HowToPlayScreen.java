@@ -30,7 +30,11 @@ public class HowToPlayScreen {
             "  R                Restart (saat pause, menang, atau kalah)",
             "  M                Kembali ke menu (saat pause, menang, atau kalah)",
             "",
-            "Map White Glacier: Ice Tile membuat player meluncur sampai menabrak penghalang.");
+            "Map White Glacier: Ice Tile membuat player meluncur sampai menabrak penghalang.",
+            "",
+            "Simbol map:",
+            "  @ kamu | E musuh | B boss | I ice | D block | r remote detonator",
+            "  # dinding | X pintu keluar | 1/2/3 bomb aktif | * ledakan | ! warning boss | x serangan boss");
 
     private final BufferedReader in;
     private final PrintStream out;

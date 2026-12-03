@@ -1,3 +1,7 @@
+/*
+ * NIM  : 18223091
+ * Nama : Jason Samuel
+ */
 package nangorblast.model.enemy;
 
 import nangorblast.util.Direction;
@@ -6,24 +10,23 @@ import nangorblast.util.Position;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+
 /**
  * Normal Enemy tambahan hasil summon Mantis (F05.3.5).
+ *
+ * <p>Hatchling harus dikalahkan seperti enemy lain; tidak menghilang sendiri
+ * agar syarat menang "seluruh enemy termasuk Hatchling" tetap berlaku.
  */
 public class Hatchling extends Enemy {
-private long lifetimeMs;
+
     private Position targetPosition;
 
     public Hatchling() {
-        this(new Position(0, 0), 1.2, Direction.LEFT, 15000L);
+        this(new Position(0, 0), 1.2, Direction.LEFT);
     }
 
     public Hatchling(Position position, double speed, Direction dir) {
-        this(position, speed, dir, 15000L);
-    }
-
-    public Hatchling(Position position, double speed, Direction dir, long lifetimeMs) {
         super(position, speed * 1.25, dir, 0);
-        this.lifetimeMs = Math.max(1000L, lifetimeMs);
     }
 
     public void setTargetPosition(Position targetPosition) {
@@ -32,17 +35,7 @@ private long lifetimeMs;
 
     @Override
     public void update(long deltaMs) {
-        if (!active) {
-            return;
-        }
-        if (deltaMs > 0L) {
-            lifetimeMs -= deltaMs;
-            if (lifetimeMs <= 0L) {
-                this.active = false;
-                return;
-            }
-        }
-        if (!stepIntervalElapsed(deltaMs)) {
+        if (!active || !stepIntervalElapsed(deltaMs)) {
             return;
         }
 
@@ -50,7 +43,8 @@ private long lifetimeMs;
             List<Direction> candidates = new ArrayList<>(List.of(Direction.values()));
             candidates.sort(Comparator.comparingInt(d -> {
                 Position p = nextPositionIn(d);
-                return Math.abs(p.row() - targetPosition.row()) + Math.abs(p.col() - targetPosition.col());
+                return Math.abs(p.row() - targetPosition.row())
+                        + Math.abs(p.col() - targetPosition.col());
             }));
             for (Direction candidateDir : candidates) {
                 Position next = nextPositionIn(candidateDir);
@@ -68,9 +62,5 @@ private long lifetimeMs;
         } else {
             this.dir = this.dir.opposite();
         }
-    }
-
-    public long getLifetimeMs() {
-        return lifetimeMs;
     }
 }

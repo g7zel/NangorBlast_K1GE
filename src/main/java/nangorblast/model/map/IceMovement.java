@@ -58,7 +58,7 @@ public final class IceMovement {
             sliding = null;
             return;
         }
-        if (player.tryMove(direction, map::canEnter)) {
+        if (player.tryMove(direction, map::canPlayerEnter)) {
             Position position = player.getPosition();
             Position following = map.nextSlideStep(position, direction);
             sliding = !following.equals(position) && additionalCollision.test(following)

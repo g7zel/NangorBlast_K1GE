@@ -79,12 +79,13 @@ public final class GameMap implements BombField, ExplosionField {
         player = new Player(data.playerSpawn());
         List<Position> spawns = data.enemySpawns();
         for (int index = 0; index < spawns.size(); index++) {
-            Enemy enemy = index % 2 == 0 ? new PatrolEnemy() : new ChaseEnemy();
-            enemy.setPosition(spawns.get(index));
+            Position spawn = spawns.get(index);
+            Enemy enemy = index < 3
+                    ? new PatrolEnemy(spawn, 1.0, Direction.RIGHT)
+                    : new ChaseEnemy(spawn, 1.0, Direction.LEFT);
             enemies.add(enemy);
         }
-        boss = new Mantis();
-        boss.setPosition(data.bossSpawn());
+        boss = new Mantis(data.bossSpawn());
         powerUps = new PowerUpService(this, random, player::applyPowerUp, onCollected);
         powerUps.ensureGuaranteedRemote();
     }
@@ -169,6 +170,18 @@ public final class GameMap implements BombField, ExplosionField {
 
     public boolean canEnter(Position position) {
         return isWalkable(position) && blockingOccupantAt(position) == null;
+    }
+
+    /**
+     * Gerak player (F01/F05): player boleh masuk tile enemy agar terjadi kontak
+     * yang memberi damage, tetapi tetap diblokir block, bomb, dan boss.
+     */
+    public boolean canPlayerEnter(Position position) {
+        if (!isWalkable(position)) {
+            return false;
+        }
+        Object occupant = blockingOccupantAt(position);
+        return occupant == null || occupant instanceof Enemy;
     }
 
     public boolean isIce(Position position) {
@@ -325,7 +338,7 @@ public final class GameMap implements BombField, ExplosionField {
         overlay.forEach((position, symbol) -> put(cells, position, symbol));
         explosions.values().forEach(area -> area.forEach(position -> put(cells, position, '*')));
         if (player.isActive()) {
-            put(cells, player.getPosition(), 'P');
+            put(cells, player.getPosition(), '@');
         }
 
         List<String> rows = new ArrayList<>(cells.length);
