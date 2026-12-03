@@ -23,6 +23,8 @@ import nangorblast.config.MapData;
 import nangorblast.config.MapLoader;
 import nangorblast.model.bomb.BombManager;
 import nangorblast.model.bomb.BombType;
+import nangorblast.model.bomb.Explosion;
+import nangorblast.model.bomb.ExplosionService;
 import nangorblast.model.entity.Player;
 import nangorblast.model.map.GameMap;
 import nangorblast.model.map.IceMovement;
@@ -117,6 +119,13 @@ public final class GameEngine {
             map = freshMap;
             player = map.getPlayer();
             bombManager = new BombManager(freshMap);
+            ExplosionService explosionService = new ExplosionService(freshMap);
+            bombManager.addExplosionObserver(bomb -> {
+                Explosion explosion = explosionService.explode(bomb);
+                if (explosion.hits(player.getPosition())) {
+                    damagePlayer();
+                }
+            });
             bombHandler = bombManager;
             movement = new IceMovement(map, player, this::onPlayerEntered);
             score.reset();
