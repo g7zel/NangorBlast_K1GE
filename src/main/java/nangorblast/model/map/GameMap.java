@@ -22,6 +22,7 @@ import nangorblast.model.bomb.Bomb;
 import nangorblast.model.bomb.BombField;
 import nangorblast.model.bomb.BombType;
 import nangorblast.model.bomb.Explosion;
+import nangorblast.model.bomb.ExplosionField;
 import nangorblast.model.bomb.PumpedBomb;
 import nangorblast.model.bomb.RemoteBomb;
 import nangorblast.model.boss.Mantis;
@@ -35,7 +36,7 @@ import nangorblast.util.Grid;
 import nangorblast.util.Position;
 
 /** Runtime satu sesi White Glacier. Mutasi dilakukan di game-loop. */
-public final class GameMap implements BombField {
+public final class GameMap implements BombField, ExplosionField {
     private final MapData blueprint;
     private final Grid<Tile> tiles;
     private final Player player;
@@ -122,6 +123,11 @@ public final class GameMap implements BombField {
 
     public Tile tileAt(Position position) {
         return tiles.contains(position) ? tiles.get(position.row(), position.col()) : null;
+    }
+
+    /** True bila posisi berada di dalam grid map. */
+    public boolean contains(Position position) {
+        return tiles.contains(position);
     }
 
     public Optional<Block> blockAt(Position position) {
@@ -241,6 +247,7 @@ public final class GameMap implements BombField {
 
     public void cleanup() {
         enemies.removeIf(enemy -> !enemy.isActive());
+        explosions.keySet().removeIf(explosion -> !explosion.isActive());
     }
 
     public Optional<Position> nearestFree(Position origin) {
