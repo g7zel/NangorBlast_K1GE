@@ -20,6 +20,7 @@ import nangorblast.model.block.DestructibleBlock;
 import nangorblast.model.block.IndestructibleBlock;
 import nangorblast.model.bomb.Bomb;
 import nangorblast.model.bomb.BombField;
+import nangorblast.model.bomb.BombType;
 import nangorblast.model.bomb.Explosion;
 import nangorblast.model.bomb.PumpedBomb;
 import nangorblast.model.bomb.RemoteBomb;
@@ -184,12 +185,25 @@ public final class GameMap implements BombField {
         return blueprint.contains(position) && blueprint.symbolAt(position) == 'D';
     }
 
-    /** F04 memanggil setelah hit menghancurkan D. Dihapus sebelum pengundian F06. */
+    /** F04: ledakan Normal menghancurkan Destructible Block. */
     public boolean destroyBlock(Position position) {
-        if (!(blockAt(position).orElse(null) instanceof DestructibleBlock block)) {
+        return destroyBlock(position, BombType.NORMAL);
+    }
+
+    /**
+     * Menerapkan aturan F04 pada block di {@code position}. Block yang hancur
+     * dilepas dari tile dan (khusus Destructible) diundi Power-Up F06.
+     *
+     * <p>Pemanggil tetap harus menghentikan penyebaran ledakan di tile block,
+     * termasuk saat method ini mengembalikan false.
+     *
+     * @return true bila block hancur
+     */
+    public boolean destroyBlock(Position position, BombType bombType) {
+        Block block = blockAt(position).orElse(null);
+        if (block == null || !block.onHit(bombType)) {
             return false;
         }
-        block.onExplode();
         tiles.set(position.row(), position.col(), new Tile(TileType.FLOOR));
         powerUps.onDestructibleBlockDestroyed(position);
         return true;

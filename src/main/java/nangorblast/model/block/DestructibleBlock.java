@@ -4,6 +4,7 @@
  */
 package nangorblast.model.block;
 
+import nangorblast.model.bomb.BombType;
 import nangorblast.util.Position;
 
 /**
@@ -14,5 +15,10 @@ public class DestructibleBlock extends Block {
 
     public DestructibleBlock(Position position) {
         super(position);
+    }
+
+    @Override
+    protected boolean isDestroyedBy(BombType bombType) {
+        return true;
     }
 }
