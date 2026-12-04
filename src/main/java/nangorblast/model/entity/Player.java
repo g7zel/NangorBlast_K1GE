@@ -89,6 +89,9 @@ public class Player extends Entity implements Updatable {
         if (!active || isInvulnerable()) {
             return false;
         }
+        if (Boolean.getBoolean("nangor.unlimitedLives")) {
+            return true; // mode testing: tetap kena/respawn, nyawa tidak berkurang
+        }
         lives--;
         if (lives <= 0) {
             lives = 0;

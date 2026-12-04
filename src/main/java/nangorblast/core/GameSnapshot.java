@@ -19,13 +19,16 @@ public record GameSnapshot(
         int bossHealth,
         int bossMaxHealth,
         boolean bossVulnerable,
+        boolean playerInvulnerable,
         int enemiesLeft,
+        List<String> terrain,
         List<String> map,
         String message) {
 
     public GameSnapshot {
         Objects.requireNonNull(state);
         Objects.requireNonNull(selectedBomb);
+        terrain = List.copyOf(terrain);
         map = List.copyOf(map);
         message = message == null ? "" : message;
     }

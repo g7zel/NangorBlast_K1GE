@@ -28,6 +28,7 @@ import nangorblast.model.bomb.RemoteBomb;
 import nangorblast.model.boss.Mantis;
 import nangorblast.model.enemy.ChaseEnemy;
 import nangorblast.model.enemy.Enemy;
+import nangorblast.model.enemy.Hatchling;
 import nangorblast.model.enemy.PatrolEnemy;
 import nangorblast.model.entity.Player;
 import nangorblast.model.powerup.PowerUpService;
@@ -86,6 +87,9 @@ public final class GameMap implements BombField, ExplosionField {
             enemies.add(enemy);
         }
         boss = new Mantis(data.bossSpawn());
+        if (Boolean.getBoolean("nangor.disableBoss")) {
+            boss.setActive(false); // mode testing: boss + Hatchling tidak muncul
+        }
         powerUps = new PowerUpService(this, random, player::applyPowerUp, onCollected);
         powerUps.ensureGuaranteedRemote();
     }
@@ -317,6 +321,21 @@ public final class GameMap implements BombField, ExplosionField {
         return Optional.empty();
     }
 
+    /** Render terrain saja (tanpa entity/block overlay) untuk lapisan dasar GUI. */
+    public List<String> renderTerrain() {
+        char[][] cells = new char[blueprint.height()][blueprint.width()];
+        for (int row = 0; row < cells.length; row++) {
+            for (int col = 0; col < cells[row].length; col++) {
+                cells[row][col] = tiles.get(row, col).getType().symbol();
+            }
+        }
+        List<String> rows = new ArrayList<>(cells.length);
+        for (char[] row : cells) {
+            rows.add(new String(row));
+        }
+        return List.copyOf(rows);
+    }
+
     public List<String> render() {
         return render(Map.of());
     }
@@ -329,8 +348,13 @@ public final class GameMap implements BombField, ExplosionField {
             }
         }
         powerUps.overlay().forEach((position, symbol) -> put(cells, position, symbol));
-        enemies.stream().filter(Enemy::isActive)
-                .forEach(enemy -> put(cells, enemy.getPosition(), 'E'));
+        for (Enemy enemy : enemies) {
+            if (enemy.isActive()) {
+                char symbol = enemy instanceof Hatchling ? 'H'
+                        : enemy instanceof ChaseEnemy ? 'C' : 'E';
+                put(cells, enemy.getPosition(), symbol);
+            }
+        }
         if (boss.isActive()) {
             put(cells, boss.getPosition(), 'B');
         }

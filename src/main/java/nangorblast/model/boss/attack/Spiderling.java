@@ -15,6 +15,21 @@ public class Spiderling implements BossAttack {
     private final List<Position> lockedSpawnSpots = new ArrayList<>();
     private final List<Hatchling> spawnedHatchlings = new ArrayList<>();
     private int desiredCount = 3;
+
+    /** Batas Hatchling aktif agar tidak menumpuk di map kecil. Default 4 (satu batch fase 2). */
+    private static final int MAX_ACTIVE = readMaxActive();
+
+    private static int readMaxActive() {
+        String raw = System.getProperty("nangor.maxHatchlings");
+        if (raw == null) {
+            return 4;
+        }
+        try {
+            return Math.min(20, Math.max(0, Integer.parseInt(raw.trim())));
+        } catch (NumberFormatException error) {
+            return 4;
+        }
+    }
     private long durationMs = 1000L;
 
     public void warn(Boss boss, GameMap map, Position playerPos) {
@@ -49,13 +64,21 @@ public class Spiderling implements BossAttack {
         if (lockedSpawnSpots.isEmpty()) {
             warn(boss, map, playerPos);
         }
+        int active = map == null ? 0 : (int) map.getEnemies().stream()
+                .filter(enemy -> enemy instanceof Hatchling && enemy.isActive())
+                .count();
+        int allowed = Math.max(0, MAX_ACTIVE - active);
+        int spawned = 0;
         for (Position spot : lockedSpawnSpots) {
+            if (spawned >= allowed) {
+                break;
+            }
             Hatchling h = new Hatchling(spot, 1.2, Direction.LEFT);
             h.setMap(map);
             h.setTargetPosition(playerPos);
-            spawnedHatchlings.add(h);
-            if (map != null) {
-                map.addEnemy(h);
+            if (map == null || map.addEnemy(h)) {
+                spawnedHatchlings.add(h);
+                spawned++;
             }
         }
         lockedSpawnSpots.clear();

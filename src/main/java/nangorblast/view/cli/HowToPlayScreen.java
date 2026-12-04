@@ -33,8 +33,9 @@ public class HowToPlayScreen {
             "Map White Glacier: Ice Tile membuat player meluncur sampai menabrak penghalang.",
             "",
             "Simbol map:",
-            "  @ kamu | E musuh | B boss | I ice | D block | r remote detonator",
-            "  # dinding | X pintu keluar | 1/2/3 bomb aktif | * ledakan | ! warning boss | x serangan boss");
+            "  @ kamu | E patrol | C chase | H hatchling | B boss | D block | I ice | X pintu",
+            "  # dinding | 1/2/3 bomb | * ledakan | + f s r h power-up",
+            "  ! telegraph | ~ scythe swipe | ^ jump slam");
 
     private final BufferedReader in;
     private final PrintStream out;

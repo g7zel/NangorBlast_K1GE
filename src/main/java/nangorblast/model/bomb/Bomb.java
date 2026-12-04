@@ -38,6 +38,21 @@ public abstract class Bomb implements Updatable {
     /** Toleransi pembulatan akumulasi delta waktu (detik). */
     private static final double FUSE_EPSILON = 1e-9;
 
+    /** Debug/playtest: 2.0 = fuse dua kali lebih cepat. Default 1.0. */
+    private static final double FUSE_SCALE = readFuseScale();
+
+    private static double readFuseScale() {
+        String raw = System.getProperty("nangor.fuseScale");
+        if (raw == null) {
+            return 1.0;
+        }
+        try {
+            return Math.min(20.0, Math.max(0.1, Double.parseDouble(raw)));
+        } catch (NumberFormatException error) {
+            return 1.0;
+        }
+    }
+
     private final Position position;
     private final BombType type;
     private final Player owner;
@@ -65,7 +80,7 @@ public abstract class Bomb implements Updatable {
         if (!active || exploded || !hasFuse()) {
             return;
         }
-        fuseTime = Math.max(0.0, fuseTime - Math.max(0L, deltaMs) / 1000.0);
+        fuseTime = Math.max(0.0, fuseTime - Math.max(0L, deltaMs) * FUSE_SCALE / 1000.0);
         if (fuseTime <= FUSE_EPSILON) {
             trigger();
         }

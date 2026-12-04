@@ -34,7 +34,7 @@ class CliScreensTest {
 
     private static GameSnapshot snapshot(GameState state, String message) {
         return new GameSnapshot(state, 3, 750, 120, BombType.NORMAL, false,
-                8, 8, false, 5, List.of("#P#", "#.#"), message);
+                8, 8, false, false, 5, List.of("#.#", "#.#"), List.of("#P#", "#.#"), message);
     }
 
     // --- MenuScreen ---
@@ -114,7 +114,7 @@ class CliScreensTest {
     @Test
     void menuStateRendersNothing() {
         new CliView(out, false).render(new GameSnapshot(GameState.MENU, 0, 0, 300,
-                BombType.NORMAL, false, 8, 8, false, 0, List.of(), ""));
+                BombType.NORMAL, false, 8, 8, false, false, 0, List.of(), List.of(), ""));
         assertEquals("", output());
     }
 

@@ -26,6 +26,7 @@ import nangorblast.model.bomb.BombType;
 import nangorblast.model.bomb.Explosion;
 import nangorblast.model.bomb.ExplosionService;
 import nangorblast.model.boss.Boss;
+import nangorblast.model.boss.attack.JumpSlam;
 import nangorblast.model.enemy.ChaseEnemy;
 import nangorblast.model.enemy.Enemy;
 import nangorblast.model.enemy.Hatchling;
@@ -261,6 +262,10 @@ public final class GameEngine {
             }
         }
         Boss boss = map.getBoss();
+        if (boss.isActive() && boss.getPosition().equals(player.getPosition())) {
+            damagePlayer(); // kontak boss, misalnya setelah Wall Crawl
+            return;
+        }
         if (boss.isActive() && boss.isAttackActive()
                 && boss.getActiveAttackCells().contains(player.getPosition())) {
             damagePlayer();
@@ -280,7 +285,8 @@ public final class GameEngine {
         }
         List<String> overlaid = new ArrayList<>(rows);
         putSymbol(overlaid, warnings, '!');
-        putSymbol(overlaid, attacks, 'x');
+        char attackSymbol = boss.getAttackPattern() instanceof JumpSlam ? '^' : '~';
+        putSymbol(overlaid, attacks, attackSymbol);
         return List.copyOf(overlaid);
     }
 
@@ -433,10 +439,12 @@ public final class GameEngine {
                 player == null ? 0 : score.getScore(), timer.getRemainingSeconds(),
                 player == null ? BombType.NORMAL : player.getSelectedBomb(),
                 player != null && player.isRemoteUnlocked(),
-                map == null ? 0 : map.getBoss().getHealth(),
+                map == null || !map.getBoss().isActive() ? 0 : map.getBoss().getHealth(),
                 map == null ? 0 : map.getBoss().getMaxHealth(),
                 map != null && map.getBoss().isActive() && map.getBoss().isVulnerable(),
+                player != null && player.isInvulnerable(),
                 map == null ? 0 : map.getEnemies().size(),
+                map == null ? List.of() : map.renderTerrain(),
                 map == null ? List.of() : renderMap(),
                 message);
         if (!next.equals(snapshot)) {

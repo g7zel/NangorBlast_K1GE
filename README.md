@@ -12,10 +12,16 @@ Game Bomberman berbasis CLI (Java) untuk Tugas Besar IF2010 Pemrograman Berorien
 ```bash
 make build     # compile
 make test      # unit test
-make run       # build jar lalu jalankan game
+make run       # build jar lalu jalankan game (CLI)
+make gui       # jalankan GUI placeholder (Swing)
 make clean     # hapus hasil build
 ```
 Alternatif tanpa Make: `mvn package && java -jar target/nangor-blast.jar`.
+GUI placeholder: `java -jar target/nangor-blast.jar --gui`. Sprite dibaca otomatis dari `src/main/resources/assets/` (daftar nama di folder itu).
+
+Untuk testing, `make run-slow` / `make gui-slow` memperlambat gerak musuh menjadi 0.5x. Nilai bisa diatur lewat properti `-Dnangor.enemySpeedMultiplier=0.25`.
+`make run-easy` / `make gui-easy` memberi nyawa tak terbatas, mempercepat fuse bomb 2x, memperlambat Hatchling (0.25x kecepatan asli), dan membatasi maksimal 2 Hatchling aktif, sementara Boss Mantis tetap ada. Untuk mematikan boss, tambahkan `-Dnangor.disableBoss=true`; untuk menghilangkan Hatchling, `-Dnangor.maxHatchlings=0`.
+Fuse bisa diatur lewat `-Dnangor.fuseScale=3.0` (3x lebih cepat; default 1.0 sesuai spek).
 
 ## Struktur repo
 | Path | Isi |

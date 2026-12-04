@@ -19,6 +19,20 @@ import java.util.List;
  */
 public class Hatchling extends Enemy {
 
+    private static final double SPEED_SLOWDOWN = readSpeedSlowdown();
+
+    private static double readSpeedSlowdown() {
+        String raw = System.getProperty("nangor.hatchlingSpeedMultiplier");
+        if (raw == null) {
+            return 1.0;
+        }
+        try {
+            return Math.min(4.0, Math.max(0.1, Double.parseDouble(raw)));
+        } catch (NumberFormatException error) {
+            return 1.0;
+        }
+    }
+
     private Position targetPosition;
 
     public Hatchling() {
@@ -26,7 +40,7 @@ public class Hatchling extends Enemy {
     }
 
     public Hatchling(Position position, double speed, Direction dir) {
-        super(position, speed * 1.25, dir, 0);
+        super(position, speed * 1.25 * SPEED_SLOWDOWN, dir, 0);
     }
 
     public void setTargetPosition(Position targetPosition) {

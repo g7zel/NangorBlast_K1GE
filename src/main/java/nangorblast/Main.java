@@ -17,6 +17,7 @@ import nangorblast.core.GameState;
 import nangorblast.view.cli.CliView;
 import nangorblast.view.cli.HowToPlayScreen;
 import nangorblast.view.cli.MenuScreen;
+import nangorblast.view.gui.GuiView;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
@@ -27,6 +28,10 @@ public class Main {
     private static final long START_TIMEOUT_MS = 3_000;
 
     public static void main(String[] args) throws IOException, InterruptedException {
+        if (args.length > 0 && "--gui".equals(args[0])) {
+            GuiView.launch(args.length > 1 ? Path.of(args[1]) : DEFAULT_MAP);
+            return;
+        }
         Path mapPath = args.length > 0 ? Path.of(args[0]) : DEFAULT_MAP;
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         MenuScreen menu = new MenuScreen(in, System.out);

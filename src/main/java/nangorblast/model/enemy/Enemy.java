@@ -15,6 +15,26 @@ public abstract class Enemy extends nangorblast.model.entity.Entity implements U
     protected GameMap map;
     private long moveAccumulatorMs = 0L;
 
+    /** Debug/playtest: 0.5 = setengah kecepatan. Default 1.0 (normal). */
+    private static final double SPEED_MULTIPLIER = readSpeedMultiplier();
+
+    /** Pengali tambahan per jenis musuh; default 1.0. */
+    protected double speedMultiplier() {
+        return SPEED_MULTIPLIER;
+    }
+
+    private static double readSpeedMultiplier() {
+        String raw = System.getProperty("nangor.enemySpeedMultiplier");
+        if (raw == null) {
+            return 1.0;
+        }
+        try {
+            return Math.min(4.0, Math.max(0.1, Double.parseDouble(raw)));
+        } catch (NumberFormatException error) {
+            return 1.0;
+        }
+    }
+
     protected Enemy() {
         super(new Position(0, 0));
         this.health = 1;
@@ -72,7 +92,7 @@ public abstract class Enemy extends nangorblast.model.entity.Entity implements U
         if(!active || deltaMs <= 0L) {
             return false;
         }
-        long stepIntervalMs = Math.max(50L, (long) (500.0 / speed));
+        long stepIntervalMs = Math.max(50L, (long) (500.0 / speed / speedMultiplier()));
         moveAccumulatorMs += deltaMs;
         if(moveAccumulatorMs >= stepIntervalMs) {
             moveAccumulatorMs -= stepIntervalMs;

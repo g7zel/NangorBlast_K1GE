@@ -61,9 +61,9 @@ public class CliView implements View {
                 }
                 frame.append("WASD/Panah: gerak | B: bomb | 1/2/3: jenis bomb | Q: detonasi | P: pause")
                         .append(System.lineSeparator());
-                frame.append("@ kamu | E musuh | B boss | D block hancur | # dinding | I es | X pintu keluar")
+                frame.append("@ kamu | E patrol | C chase | H hatchling | B boss | D block | # dinding | I es | X pintu")
                         .append(System.lineSeparator());
-                frame.append("1/2/3 bomb | * ledakan | ! warning boss | x serangan boss | r remote detonator")
+                frame.append("1/2/3 bomb | * ledakan | + f s r h power-up | ! telegraph | ~ scythe | ^ slam")
                         .append(System.lineSeparator());
             }
             case PAUSED -> frame.append("-- PAUSE --").append(System.lineSeparator())
