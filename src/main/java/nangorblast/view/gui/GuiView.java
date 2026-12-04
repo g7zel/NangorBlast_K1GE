@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -37,6 +39,7 @@ import nangorblast.core.GameEngine;
 import nangorblast.core.GameSnapshot;
 import nangorblast.core.GameState;
 import nangorblast.view.View;
+import nangorblast.util.Position;
 
 /**
  * GUI placeholder (Swing) untuk tahap testing.
@@ -74,17 +77,41 @@ public final class GuiView implements View {
 
     private final Map<Character, BufferedImage> images = new LinkedHashMap<>();
     private final List<BufferedImage> playerFrames = new ArrayList<>();
-    private final JFrame frame = new JFrame("Nangor Blast - GUI placeholder");
+    private JFrame frame;
     private final MapPanel panel = new MapPanel();
-    private volatile GameSnapshot snapshot;
+    private volatile GameSnapshot pendingSnapshot;
+    private GameSnapshot snapshot; // hanya EDT
     private volatile String notice = "";
+    private final ActorAnimator animator = new ActorAnimator();
+    private final Map<Integer, GameAction> heldMoves = new LinkedHashMap<>();
+    private final Set<Integer> heldActions = new HashSet<>();
+    private long lastMoveNanos;
     private int animationFrame;
-    private final Timer animation = new Timer(300, event -> {
-        animationFrame++;
-        if (snapshot != null && snapshot.state() == GameState.PLAYING) {
+    private final Timer animation = new Timer(16, event -> updateFrame());
+
+    /** GUI menargetkan ~60 fps; engine tetap tick 50 ms. */
+    void updateFrame() {
+        long now = System.nanoTime();
+        GameSnapshot latest = pendingSnapshot;
+        boolean changed = latest != snapshot;
+        if (changed && latest != null) {
+            animator.accept(latest, now);
+            snapshot = latest;
+            if (snapshot.state() != GameState.PLAYING) heldMoves.clear();
+        }
+        if (engine != null && snapshot != null && snapshot.state() == GameState.PLAYING) {
+            if (!heldMoves.isEmpty() && now - lastMoveNanos >= 30_000_000L) {
+                GameAction direction = null;
+                for (GameAction move : heldMoves.values()) direction = move;
+                if (direction != null) engine.submit(direction);
+                lastMoveNanos = now;
+            }
+            animationFrame = (int) Math.floorMod(now / 240_000_000L, 2);
+            panel.repaint();
+        } else if (changed) {
             panel.repaint();
         }
-    });
+    }
 
     private BufferedImage bossNormal;
     private BufferedImage playerRed;
@@ -101,10 +128,11 @@ public final class GuiView implements View {
     private boolean exitOpenNow;
     private boolean playerInvulnerableNow;
 
-    private GuiView() {
+    GuiView() {
         loadAssets();
-        animation.start();
     }
+
+    JComponent component() { return panel; }
 
     /** Membuka window GUI lalu langsung memulai sesi permainan. */
     public static void launch(Path mapPath) {
@@ -117,33 +145,35 @@ public final class GuiView implements View {
     }
 
     private void showWindow() {
+        frame = new JFrame("Nangor Blast - White Glacier");
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.setContentPane(panel);
         frame.setPreferredSize(new Dimension(980, 760));
+        frame.addWindowFocusListener(new WindowAdapter() {
+            @Override public void windowLostFocus(WindowEvent event) {
+                heldMoves.clear();
+                heldActions.clear();
+            }
+        });
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent event) {
-                if (engine != null) {
-                    engine.shutdown();
-                }
-                frame.dispose();
+                closeGame();
             }
         });
         frame.pack();
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
+        animation.start();
     }
 
-    private void bind(GameEngine gameEngine) {
+    void bind(GameEngine gameEngine) {
         this.engine = gameEngine;
         JComponent target = panel;
         target.setFocusable(true);
         target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "quit");
-        target.getActionMap().put("quit", action(() -> {
-            engine.shutdown();
-            frame.dispose();
-        }));
+        target.getActionMap().put("quit", action(this::closeGame));
         target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "start");
         target.getActionMap().put("start", action(() -> engine.start()));
@@ -166,11 +196,42 @@ public final class GuiView implements View {
         bindKey(target, KeyEvent.VK_M, GameAction.QUIT_TO_MENU);
     }
 
+    private void closeGame() {
+        animation.stop();
+        heldMoves.clear();
+        heldActions.clear();
+        if (engine != null) engine.shutdown();
+        if (frame != null) frame.dispose();
+    }
+
     private void bindKey(JComponent target, int keyCode, GameAction gameAction) {
-        String name = gameAction.name();
+        boolean movement = switch (gameAction) {
+            case MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT -> true;
+            default -> false;
+        };
+        // ID per tombol menjaga kombinasi WASD + panah tetap benar.
+        String press = "press-" + keyCode;
+        String release = "release-" + keyCode;
         target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(keyCode, 0), name);
-        target.getActionMap().put(name, action(() -> engine.submit(gameAction)));
+                .put(KeyStroke.getKeyStroke(keyCode, 0, false), press);
+        target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(keyCode, 0, true), release);
+        target.getActionMap().put(press, action(() -> {
+            if (movement) {
+                // Abaikan auto-repeat OS; timer memasok input arah setiap ~32 ms.
+                if (heldMoves.containsKey(keyCode)) return;
+                if (snapshot == null || snapshot.state() != GameState.PLAYING) return;
+                heldMoves.put(keyCode, gameAction);
+                engine.submit(gameAction);
+                lastMoveNanos = System.nanoTime();
+            } else if (heldActions.add(keyCode)) {
+                engine.submit(gameAction);
+            }
+        }));
+        target.getActionMap().put(release, action(() -> {
+            heldMoves.remove(keyCode);
+            heldActions.remove(keyCode);
+        }));
     }
 
     /** S = mulai di homescreen / gerak bawah di game; Q = keluar di homescreen / detonate di game. */
@@ -258,8 +319,8 @@ public final class GuiView implements View {
 
     @Override
     public void render(GameSnapshot gameSnapshot) {
-        this.snapshot = gameSnapshot;
-        panel.repaint();
+        // Game-loop hanya mengirim snapshot immutable; rendering/tween berjalan di EDT.
+        this.pendingSnapshot = gameSnapshot;
     }
 
     @Override
@@ -343,12 +404,23 @@ public final class GuiView implements View {
             int originX = (getWidth() - mapWidth) / 2;
             int originY = 20;
 
+            List<ActorAnimator.Frame> actors = animator.frames(System.nanoTime());
+            Set<Position> actorTargets = new HashSet<>();
+            for (ActorAnimator.Frame actor : actors) actorTargets.add(actor.target());
             for (int row = 0; row < rows; row++) {
                 String line = snap.map().get(row);
                 for (int col = 0; col < line.length(); col++) {
-                    drawCell(g, line.charAt(col), terrainAt(snap, row, col),
-                            originX + col * tile, originY + row * tile, tile);
+                    char terrain = terrainAt(snap, row, col);
+                    char symbol = actorTargets.contains(new Position(row, col)) ? terrain : line.charAt(col);
+                    drawCell(g, symbol, terrain, originX + col * tile, originY + row * tile, tile);
                 }
+            }
+            // Gambar sprite di koordinat pixel antara tile. Seluruh collision
+            // dan efek ledakan tetap ditentukan posisi grid pada GameEngine.
+            for (ActorAnimator.Frame actor : actors) {
+                int x = originX + (int) Math.round(actor.col() * tile);
+                int y = originY + (int) Math.round(actor.row() * tile);
+                drawGlyph(g, actor.symbol(), x, y, tile);
             }
 
             int hudY = originY + mapHeight + 22;

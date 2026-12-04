@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
@@ -19,6 +21,8 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
+import nangorblast.audio.BackgroundMusicManager;
+import nangorblast.audio.SoundManager;
 import nangorblast.config.MapData;
 import nangorblast.config.MapLoader;
 import nangorblast.model.bomb.BombManager;
@@ -30,6 +34,7 @@ import nangorblast.model.boss.attack.JumpSlam;
 import nangorblast.model.enemy.ChaseEnemy;
 import nangorblast.model.enemy.Enemy;
 import nangorblast.model.enemy.Hatchling;
+import nangorblast.model.entity.Entity;
 import nangorblast.model.entity.Player;
 import nangorblast.model.map.GameMap;
 import nangorblast.model.map.IceMovement;
@@ -49,6 +54,11 @@ public final class GameEngine {
     private final EventBus<GameEvent> events = new EventBus<>();
     private final GameTimer timer = new GameTimer();
     private final ScoreManager score = new ScoreManager();
+    private final SoundManager sounds = new SoundManager();
+    private final BackgroundMusicManager music = new BackgroundMusicManager();
+    private final Map<Entity, Long> actorIds = new IdentityHashMap<>();
+    private long actorSequence;
+    private long roundId;
     private final List<Updatable> updatables = new ArrayList<>();
     private final List<Runnable> resetHooks = new ArrayList<>();
     private final ScheduledExecutorService loop;
@@ -73,6 +83,7 @@ public final class GameEngine {
         this.view = Objects.requireNonNull(view);
         this.mapPath = Objects.requireNonNull(mapPath);
         events.subscribe(score);
+        events.subscribe(sounds);
         loop = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "game-loop");
             thread.setDaemon(true);
@@ -122,6 +133,8 @@ public final class GameEngine {
             }
             mapData = data;
             map = freshMap;
+            actorIds.clear();
+            roundId++;
             player = map.getPlayer();
             for (Enemy enemy : freshMap.getEnemies()) {
                 enemy.setMap(freshMap);
@@ -130,6 +143,7 @@ public final class GameEngine {
             bombManager = new BombManager(freshMap);
             ExplosionService explosionService = new ExplosionService(freshMap);
             bombManager.addExplosionObserver(bomb -> {
+                events.publish(GameEvent.BOMB_EXPLODED);
                 Explosion explosion = explosionService.explode(bomb);
                 damageEnemies(explosion, bomb.getType());
                 if (explosion.hits(player.getPosition())) {
@@ -181,11 +195,13 @@ public final class GameEngine {
 
     private void simulate(long deltaMs) {
         player.update(deltaMs);
+        boolean wasSliding = movement.isSliding();
         if (walkable == null) {
             movement.update(deltaMs);
         } else {
             movement.update(deltaMs, walkable);
         }
+        if (!wasSliding && movement.isSliding()) events.publish(GameEvent.ICE_SLIDE_STARTED);
         Set<Updatable> updated = Collections.newSetFromMap(new IdentityHashMap<>());
         updated.add(player);
         Position playerPosition = player.getPosition();
@@ -197,8 +213,11 @@ public final class GameEngine {
             }
             update(enemy, updated, deltaMs);
         }
-        map.getBoss().setPlayerPosition(playerPosition);
-        update(map.getBoss(), updated, deltaMs);
+        Boss boss = map.getBoss();
+        boolean wasWarning = boss.isWarningActive();
+        boss.setPlayerPosition(playerPosition);
+        update(boss, updated, deltaMs);
+        if (!wasWarning && boss.isWarningActive()) events.publish(GameEvent.BOSS_WARNING);
         for (var bomb : map.getBombs()) {
             update(bomb, updated, deltaMs);
         }
@@ -357,7 +376,9 @@ public final class GameEngine {
             }
             case PLACE_BOMB -> {
                 if (bombHandler != null) {
+                    int before = map.getBombs().size();
                     bombHandler.placeBomb(player);
+                    if (map.getBombs().size() > before) events.publish(GameEvent.BOMB_PLACED);
                 } else {
                     message = "Modul bomb belum terpasang";
                 }
@@ -425,16 +446,50 @@ public final class GameEngine {
         player = null;
         movement = null;
         mapData = null;
+        actorIds.clear();
         changeState(GameState.MENU, "White Glacier");
     }
 
     private void changeState(GameState next, String text) {
         inbox.clear();
+        GameState previous = state;
         state = next;
         message = text;
+        music.updateState(next, roundId);
+        if (previous != next) {
+            if (next == GameState.WIN) events.publish(GameEvent.GAME_WON);
+            if (next == GameState.LOSE) events.publish(GameEvent.GAME_LOST);
+        }
+    }
+
+    /** Ekstrak entitas yang terlihat, sesuai prioritas overlay map. */
+    private List<ActorSnapshot> actors(List<String> rows) {
+        if (map == null) return List.of();
+        actorIds.keySet().removeIf(entity -> !entity.isActive());
+        Map<Position, ActorSnapshot> visible = new LinkedHashMap<>();
+        for (Enemy enemy : map.getEnemies()) {
+            char symbol = enemy instanceof Hatchling ? 'H' : enemy instanceof ChaseEnemy ? 'C' : 'E';
+            addActor(visible, rows, enemy, symbol, 180L);
+        }
+        addActor(visible, rows, map.getBoss(), 'B', 180L);
+        // Transisi player menyesuaikan speed, selalu lebih singkat dari cooldown.
+        addActor(visible, rows, player, '@', Math.min(200L, (long)(800.0 / player.getSpeed())));
+        return List.copyOf(visible.values());
+    }
+
+    private void addActor(Map<Position, ActorSnapshot> visible, List<String> rows,
+            Entity entity, char symbol, long transitionMs) {
+        if (entity == null || !entity.isActive()) return;
+        Position pos = entity.getPosition();
+        if (pos.row() < 0 || pos.row() >= rows.size() || pos.col() < 0
+                || pos.col() >= rows.get(pos.row()).length()
+                || rows.get(pos.row()).charAt(pos.col()) != symbol) return;
+        long id = actorIds.computeIfAbsent(entity, ignored -> ++actorSequence);
+        visible.put(pos, new ActorSnapshot(id, symbol, pos, transitionMs));
     }
 
     private void publishSnapshot() {
+        List<String> rows = map == null ? List.of() : renderMap();
         GameSnapshot next = new GameSnapshot(state, player == null ? 0 : player.getLives(),
                 player == null ? 0 : score.getScore(), timer.getRemainingSeconds(),
                 player == null ? BombType.NORMAL : player.getSelectedBomb(),
@@ -445,8 +500,7 @@ public final class GameEngine {
                 player != null && player.isInvulnerable(),
                 map == null ? 0 : map.getEnemies().size(),
                 map == null ? List.of() : map.renderTerrain(),
-                map == null ? List.of() : renderMap(),
-                message);
+                rows, message, actors(rows), roundId);
         if (!next.equals(snapshot)) {
             snapshot = next;
             view.render(next);
@@ -479,5 +533,8 @@ public final class GameEngine {
     public void shutdown() {
         round.complete(null);
         loop.shutdownNow();
+        events.unsubscribe(sounds);
+        sounds.close();
+        music.close();
     }
 }
