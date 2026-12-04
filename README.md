@@ -1,7 +1,7 @@
 # Nangor Blast
 
 Game Bomberman berbasis CLI (Java) untuk Tugas Besar IF2010 Pemrograman Berorientasi Objek 2026/2027.
-**Kelompok D** - map **White Glacier** (boss Mantis, Ice Tile).
+**Kelompok E** - map **White Glacier** (boss Mantis, Ice Tile).
 
 ## Kebutuhan
 - JDK 17 atau lebih baru

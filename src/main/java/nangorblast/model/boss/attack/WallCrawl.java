@@ -1,3 +1,7 @@
+/*
+ * NIM  :
+ * Nama :
+ */
 package nangorblast.model.boss.attack;
 
 import nangorblast.model.boss.Boss;
