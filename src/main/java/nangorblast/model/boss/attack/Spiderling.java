@@ -31,6 +31,8 @@ public class Spiderling implements BossAttack {
         }
     }
     private long durationMs = 1000L;
+    /** Tuning tim: Hatchling mengalikan 1.25, hasilnya 0.4 (satu tile tiap 1250 ms). */
+    private static final double HATCHLING_BASE_SPEED = 0.32;
 
     public void warn(Boss boss, GameMap map, Position playerPos) {
         lockedSpawnSpots.clear();
@@ -73,7 +75,7 @@ public class Spiderling implements BossAttack {
             if (spawned >= allowed) {
                 break;
             }
-            Hatchling h = new Hatchling(spot, 1.2, Direction.LEFT);
+            Hatchling h = new Hatchling(spot, HATCHLING_BASE_SPEED, Direction.LEFT);
             h.setMap(map);
             h.setTargetPosition(playerPos);
             if (map == null || map.addEnemy(h)) {

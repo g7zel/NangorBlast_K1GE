@@ -35,6 +35,7 @@ public abstract class Boss extends nangorblast.model.entity.Entity implements Up
     private boolean attackActive = false;
     private int lastAttackIndex = -1;
     private Position currentPlayerPos;
+    private int attackRange = Integer.MAX_VALUE;
     private GameMap map;
 
     protected Boss(Position position, int maxHealth, BossAttack[] attacks) {
@@ -51,6 +52,19 @@ public abstract class Boss extends nangorblast.model.entity.Entity implements Up
 
     public void setPlayerPosition(Position playerPos) {
         this.currentPlayerPos = playerPos;
+    }
+
+    /** Jarak Manhattan maksimum ke player agar serangan baru dimulai. */
+    public void setAttackRange(int tiles) {
+        this.attackRange = Math.max(1, tiles);
+    }
+
+    private boolean isPlayerInRange() {
+        if (currentPlayerPos == null || getPosition() == null) {
+            return true;
+        }
+        return Math.abs(currentPlayerPos.row() - getPosition().row())
+                + Math.abs(currentPlayerPos.col() - getPosition().col()) <= attackRange;
     }
 
     public int getMaxHealth() {
@@ -193,7 +207,7 @@ public abstract class Boss extends nangorblast.model.entity.Entity implements Up
         }
         cooldownTimerMs -= deltaMs;
         attackCooldown = Math.max(0.0, cooldownTimerMs / 1000.0);
-        if (cooldownTimerMs <= 0L) {
+        if (cooldownTimerMs <= 0L && isPlayerInRange()) {
             BossAttack chosen = chooseAttack();
             if (chosen != null) {
                 chosen.warn(this, map, currentPlayerPos);

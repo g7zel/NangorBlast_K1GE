@@ -41,4 +41,16 @@ class EnemyTest {
         assertEquals(0, hatchling.getHealth());
         assertFalse(hatchling.isActive());
     }
+
+    @Test
+    void enemyDiamSelamaJedaAwal() {
+        PatrolEnemy patrol = new PatrolEnemy(new Position(2, 2), 2.5, Direction.RIGHT);
+        patrol.setStartDelayMs(4_000);
+
+        patrol.update(4_000L);
+        assertEquals(new Position(2, 2), patrol.getPosition());
+
+        patrol.update(500L);
+        assertEquals(new Position(2, 3), patrol.getPosition());
+    }
 }

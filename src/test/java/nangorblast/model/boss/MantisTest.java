@@ -47,4 +47,18 @@ class MantisTest {
         mantis.update(4000L);
         assertFalse(mantis.isVulnerable());
     }
+
+    @Test
+    void mantisHanyaMenyerangSaatPlayerDalamJangkauan() {
+        Mantis mantis = new Mantis(new Position(4, 4), new BossAttack[]{new ScytheSwipe()});
+        mantis.setAttackRange(5);
+
+        mantis.setPlayerPosition(new Position(4, 10));
+        mantis.update(5000L);
+        assertFalse(mantis.isWarningActive());
+
+        mantis.setPlayerPosition(new Position(4, 9));
+        mantis.update(50L);
+        assertTrue(mantis.isWarningActive());
+    }
 }

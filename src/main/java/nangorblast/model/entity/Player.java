@@ -24,7 +24,7 @@ public class Player extends Entity implements Updatable {
     public static final int INITIAL_BLAST_RANGE = 1;
     public static final int MAX_BLAST_RANGE = 5;
     public static final double INITIAL_SPEED = 4.0;   // tile per detik, nilai awal usulan tim
-    public static final double SPEED_UP_STEP = 1.0;
+    public static final double SPEED_UP_STEP = 2.0;
     public static final double MAX_SPEED = 8.0;
     public static final long INVULNERABLE_MS = 1_500;
 

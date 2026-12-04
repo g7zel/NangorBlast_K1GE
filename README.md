@@ -69,9 +69,9 @@ Fuse bisa diatur lewat `-Dnangor.fuseScale=3.0` (3x lebih cepat; default 1.0 ses
 ## Perilaku musuh
 Kecepatan dan pola patroli ditentukan bebas sesuai spek, dengan nilai yang dipakai saat ini:
 
-- **Normal Enemy (5 per map):** kecepatan dasar `1.0` (bergerak satu tile setiap 500 ms). Tiga bertipe **Patrol** (berjalan lurus dan berbalik saat terhalang) dan dua bertipe **Chase** (spawn di sisi jauh; mengejar player bila jarak Manhattan ≤ 3 tile, kembali ke posisi home bila player menjauh).
-- **Hatchling:** dipanggil Mantis lewat serangan Spiderling; kecepatan `1.5` (satu tile setiap ±333 ms) dan tidak memberi score. Fase 1 memanggil 3 Hatchling, fase 2 memanggil 4. Hatchling tidak menghilang sendiri dan harus dikalahkan.
-- **Boss Mantis:** 8 HP, cooldown 5 detik, warning 1 detik sebelum serangan, rentan 4 detik setelah Scythe Swipe atau Jump Slam. Pumped Bomb memberi 2 damage, jenis lain 1 damage, dan hanya saat rentan.
+- **Normal Enemy (5 per map):** kecepatan dasar `0.4` (bergerak satu tile setiap 1250 ms) dan diam 4 detik di awal ronde. Tiga bertipe **Patrol** (berjalan lurus dan berbalik saat terhalang) dan dua bertipe **Chase** (spawn di sisi jauh; mengejar player bila jarak Manhattan ≤ 3 tile, kembali ke posisi home bila player menjauh).
+- **Hatchling:** dipanggil Mantis lewat serangan Spiderling; kecepatan `0.4` (satu tile setiap 1250 ms) dan tidak memberi score. Fase 1 memanggil 3 Hatchling, fase 2 memanggil 4. Hatchling tidak menghilang sendiri dan harus dikalahkan.
+- **Boss Mantis:** 8 HP, cooldown 5 detik, warning 1 detik sebelum serangan, rentan 4 detik setelah Scythe Swipe atau Jump Slam. Pumped Bomb memberi 2 damage, jenis lain 1 damage, dan hanya saat rentan. Mantis baru memulai serangan jika jarak Manhattan ke player ≤ 5 tile.
 - **Syarat menang:** seluruh Normal Enemy **dan Hatchling** serta Boss harus dikalahkan, lalu player mencapai pintu keluar `X`.
 
 Layout map mengikuti spek F07.3.4 White Glacier (14×10).

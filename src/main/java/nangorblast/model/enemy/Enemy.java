@@ -14,6 +14,7 @@ public abstract class Enemy extends nangorblast.model.entity.Entity implements U
     protected Direction dir;
     protected GameMap map;
     private long moveAccumulatorMs = 0L;
+    private long startDelayMs = 0L;
 
     /** Debug/playtest: 0.5 = setengah kecepatan. Default 1.0 (normal). */
     private static final double SPEED_MULTIPLIER = readSpeedMultiplier();
@@ -66,6 +67,11 @@ public abstract class Enemy extends nangorblast.model.entity.Entity implements U
         this.map = map;
     }
 
+    /** Lama enemy diam sebelum mulai bergerak. */
+    public void setStartDelayMs(long delayMs) {
+        this.startDelayMs = Math.max(0L, delayMs);
+    }
+
     public int getHealth(){
         return health;
     }
@@ -90,6 +96,10 @@ public abstract class Enemy extends nangorblast.model.entity.Entity implements U
 
     public boolean stepIntervalElapsed(long deltaMs) {
         if(!active || deltaMs <= 0L) {
+            return false;
+        }
+        if (startDelayMs > 0L) {
+            startDelayMs -= deltaMs;
             return false;
         }
         long stepIntervalMs = Math.max(50L, (long) (500.0 / speed / speedMultiplier()));

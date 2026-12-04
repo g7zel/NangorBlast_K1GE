@@ -38,6 +38,12 @@ import nangorblast.util.Position;
 
 /** Runtime satu sesi White Glacier. Mutasi dilakukan di game-loop. */
 public final class GameMap implements BombField, ExplosionField {
+    /** Tuning tim (lihat README): 0.4 = satu tile tiap 1250 ms. */
+    private static final double NORMAL_ENEMY_SPEED = 0.4;
+    private static final long ENEMY_START_DELAY_MS = 4_000;
+    /** Jarak Manhattan maksimum agar boss memulai serangan. */
+    private static final int BOSS_ATTACK_RANGE = 5;
+
     private final MapData blueprint;
     private final Grid<Tile> tiles;
     private final Player player;
@@ -82,11 +88,13 @@ public final class GameMap implements BombField, ExplosionField {
         for (int index = 0; index < spawns.size(); index++) {
             Position spawn = spawns.get(index);
             Enemy enemy = index < 3
-                    ? new PatrolEnemy(spawn, 1.0, Direction.RIGHT)
-                    : new ChaseEnemy(spawn, 1.0, Direction.LEFT);
+                    ? new PatrolEnemy(spawn, NORMAL_ENEMY_SPEED, Direction.RIGHT)
+                    : new ChaseEnemy(spawn, NORMAL_ENEMY_SPEED, Direction.LEFT);
+            enemy.setStartDelayMs(ENEMY_START_DELAY_MS);
             enemies.add(enemy);
         }
         boss = new Mantis(data.bossSpawn());
+        boss.setAttackRange(BOSS_ATTACK_RANGE);
         if (Boolean.getBoolean("nangor.disableBoss")) {
             boss.setActive(false); // mode testing: boss + Hatchling tidak muncul
         }
