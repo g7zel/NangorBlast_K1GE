@@ -179,7 +179,7 @@ public final class GuiView implements View {
         target.getActionMap().put("start", action(() -> engine.start()));
 
         bindKey(target, KeyEvent.VK_W, GameAction.MOVE_UP);
-        bindMenuAware(target, KeyEvent.VK_S, GameAction.MOVE_DOWN, engine::start);
+        bindKey(target, KeyEvent.VK_S, GameAction.MOVE_DOWN);
         bindKey(target, KeyEvent.VK_A, GameAction.MOVE_LEFT);
         bindKey(target, KeyEvent.VK_D, GameAction.MOVE_RIGHT);
         bindKey(target, KeyEvent.VK_UP, GameAction.MOVE_UP);
@@ -190,7 +190,7 @@ public final class GuiView implements View {
         bindKey(target, KeyEvent.VK_1, GameAction.SELECT_NORMAL);
         bindKey(target, KeyEvent.VK_2, GameAction.SELECT_PUMPED);
         bindKey(target, KeyEvent.VK_3, GameAction.SELECT_REMOTE);
-        bindQuitOrDetonate(target);
+        bindKey(target, KeyEvent.VK_Q, GameAction.DETONATE);
         bindKey(target, KeyEvent.VK_P, GameAction.PAUSE);
         bindKey(target, KeyEvent.VK_R, GameAction.RESTART);
         bindKey(target, KeyEvent.VK_M, GameAction.QUIT_TO_MENU);
@@ -217,6 +217,19 @@ public final class GuiView implements View {
         target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke(keyCode, 0, true), release);
         target.getActionMap().put(press, action(() -> {
+            GameState state = engine.getState();
+            if (state == GameState.MENU) {
+                if (keyCode == KeyEvent.VK_S) {
+                    engine.start();
+                } else if (keyCode == KeyEvent.VK_Q) {
+                    closeGame();
+                }
+                return;
+            }
+            if (state == GameState.LOSE && keyCode == KeyEvent.VK_Q) {
+                closeGame();
+                return;
+            }
             if (movement) {
                 // Abaikan auto-repeat OS; timer memasok input arah setiap ~32 ms.
                 if (heldMoves.containsKey(keyCode)) return;
@@ -232,40 +245,6 @@ public final class GuiView implements View {
             heldMoves.remove(keyCode);
             heldActions.remove(keyCode);
         }));
-    }
-
-    /** S = mulai di homescreen / gerak bawah di game; Q = keluar di homescreen / detonate di game. */
-    private void bindMenuAware(JComponent target, int keyCode, GameAction inGame, Runnable inMenu) {
-        String name = "menu-" + inGame.name();
-        target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(keyCode, 0), name);
-        target.getActionMap().put(name, action(() -> {
-            if (engine.getState() == GameState.MENU) {
-                inMenu.run();
-            } else {
-                engine.submit(inGame);
-            }
-        }));
-    }
-
-    /** Di layar game over: Q = keluar. Di dalam game: Q = detonate. Di menu: Q = keluar. */
-    private void bindQuitOrDetonate(JComponent target) {
-        String name = "quit-or-detonate";
-        target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(KeyEvent.VK_Q, 0), name);
-        target.getActionMap().put(name, action(() -> {
-            GameState state = engine.getState();
-            if (state == GameState.MENU || state == GameState.LOSE) {
-                quit();
-            } else {
-                engine.submit(GameAction.DETONATE);
-            }
-        }));
-    }
-
-    private void quit() {
-        engine.shutdown();
-        frame.dispose();
     }
 
     private static Action action(Runnable runnable) {
@@ -453,15 +432,6 @@ public final class GuiView implements View {
                     ? "Remote: siap -> 3 pilih, B pasang, Q ledakkan"
                     : "Remote: belum ada -> ambil 'r' dulu", 20, hudY);
             hudY += 20;
-            g.setColor(new Color(150, 170, 200));
-            g.drawString("@ kamu | E patrol | C chase | H hatchling | B boss | D block | I es | X pintu",
-                    20, hudY);
-            hudY += 18;
-            g.drawString("1/2/3 bomb | * ledakan | + f s r h power-up | ! telegraph | ~ scythe | ^ slam",
-                    20, hudY);
-            hudY += 18;
-            g.drawString("WASD gerak | B bomb | 1/2/3 pilih | Q detonate | P pause | R restart | M menu",
-                    20, hudY);
 
             if (!snap.message().isBlank()) {
                 g.setColor(new Color(180, 220, 180));
