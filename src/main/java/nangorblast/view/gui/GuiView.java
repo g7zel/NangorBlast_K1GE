@@ -88,6 +88,8 @@ public final class GuiView implements View {
 
     private BufferedImage bossNormal;
     private BufferedImage playerRed;
+    private BufferedImage homeScreen;
+    private BufferedImage gameOver;
     private BufferedImage bossVulnerable;
     private BufferedImage exitClosed;
     private BufferedImage exitOpen;
@@ -111,7 +113,6 @@ public final class GuiView implements View {
             GameEngine gameEngine = new GameEngine(view, mapPath);
             view.bind(gameEngine);
             view.showWindow();
-            gameEngine.start();
         });
     }
 
@@ -148,7 +149,7 @@ public final class GuiView implements View {
         target.getActionMap().put("start", action(() -> engine.start()));
 
         bindKey(target, KeyEvent.VK_W, GameAction.MOVE_UP);
-        bindKey(target, KeyEvent.VK_S, GameAction.MOVE_DOWN);
+        bindMenuAware(target, KeyEvent.VK_S, GameAction.MOVE_DOWN, engine::start);
         bindKey(target, KeyEvent.VK_A, GameAction.MOVE_LEFT);
         bindKey(target, KeyEvent.VK_D, GameAction.MOVE_RIGHT);
         bindKey(target, KeyEvent.VK_UP, GameAction.MOVE_UP);
@@ -159,7 +160,7 @@ public final class GuiView implements View {
         bindKey(target, KeyEvent.VK_1, GameAction.SELECT_NORMAL);
         bindKey(target, KeyEvent.VK_2, GameAction.SELECT_PUMPED);
         bindKey(target, KeyEvent.VK_3, GameAction.SELECT_REMOTE);
-        bindKey(target, KeyEvent.VK_Q, GameAction.DETONATE);
+        bindQuitOrDetonate(target);
         bindKey(target, KeyEvent.VK_P, GameAction.PAUSE);
         bindKey(target, KeyEvent.VK_R, GameAction.RESTART);
         bindKey(target, KeyEvent.VK_M, GameAction.QUIT_TO_MENU);
@@ -170,6 +171,40 @@ public final class GuiView implements View {
         target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke(keyCode, 0), name);
         target.getActionMap().put(name, action(() -> engine.submit(gameAction)));
+    }
+
+    /** S = mulai di homescreen / gerak bawah di game; Q = keluar di homescreen / detonate di game. */
+    private void bindMenuAware(JComponent target, int keyCode, GameAction inGame, Runnable inMenu) {
+        String name = "menu-" + inGame.name();
+        target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(keyCode, 0), name);
+        target.getActionMap().put(name, action(() -> {
+            if (engine.getState() == GameState.MENU) {
+                inMenu.run();
+            } else {
+                engine.submit(inGame);
+            }
+        }));
+    }
+
+    /** Di layar game over: Q = keluar. Di dalam game: Q = detonate. Di menu: Q = keluar. */
+    private void bindQuitOrDetonate(JComponent target) {
+        String name = "quit-or-detonate";
+        target.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_Q, 0), name);
+        target.getActionMap().put(name, action(() -> {
+            GameState state = engine.getState();
+            if (state == GameState.MENU || state == GameState.LOSE) {
+                quit();
+            } else {
+                engine.submit(GameAction.DETONATE);
+            }
+        }));
+    }
+
+    private void quit() {
+        engine.shutdown();
+        frame.dispose();
     }
 
     private static Action action(Runnable runnable) {
@@ -197,6 +232,8 @@ public final class GuiView implements View {
         addPlayerFrame(load("player Sprite.png"));
         addPlayerFrame(load("player Sprite-1.png"));
         playerRed = load("player_red.png");
+        homeScreen = load("homescreen.png");
+        gameOver = load("game_over.png");
         bossNormal = load("mantis_normal.png");
         bossVulnerable = load("mantis_vulnerable.png");
         exitClosed = load("tile_exit_closed.png");
@@ -260,11 +297,20 @@ public final class GuiView implements View {
         }
 
         private void drawMenu(Graphics2D g, GameSnapshot snap) {
+            if (homeScreen != null) {
+                g.drawImage(homeScreen, 0, 0, getWidth(), getHeight(), null);
+                if (!notice.isBlank()) {
+                    g.setColor(new Color(255, 210, 120));
+                    g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+                    g.drawString(notice, 20, getHeight() - 20);
+                }
+                return;
+            }
             g.setColor(Color.WHITE);
             g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 28));
             drawCentered(g, "NANGOR BLAST", getWidth() / 2, 120);
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 16));
-            drawCentered(g, "Tekan ENTER untuk mulai", getWidth() / 2, 170);
+            drawCentered(g, "Tekan S untuk mulai | Q untuk keluar", getWidth() / 2, 170);
             drawCentered(g, "WASD/panah gerak | B bomb | 1/2/3 pilih | Q detonate | P pause",
                     getWidth() / 2, 200);
             drawCentered(g, "R restart | M menu | ESC keluar", getWidth() / 2, 224);
@@ -274,6 +320,10 @@ public final class GuiView implements View {
         }
 
         private void drawGame(Graphics2D g, GameSnapshot snap) {
+            if (snap.state() == GameState.LOSE && gameOver != null) {
+                g.drawImage(gameOver, 0, 0, getWidth(), getHeight(), null);
+                return;
+            }
             int rows = snap.map().size();
             int cols = rows == 0 ? 0 : snap.map().get(0).length();
             if (rows == 0 || cols == 0) {

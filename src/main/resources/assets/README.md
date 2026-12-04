@@ -5,6 +5,8 @@ dari classpath `/assets/`.
 
 | File | Dipakai untuk |
 |------|----------------|
+| `homescreen.png` | Layar awal; teks S/Q sudah ada di gambar |
+| `game_over.png` | Layar saat kalah; teks R/Q sudah ada di gambar |
 | `player Sprite.png`, `player Sprite-1.png` | Player `@` (animasi 2 frame) |
 | `player_red.png` | Player saat terkena hit/invulnerable 1,5 detik |
 | `enemy_patrol.png` | Patrol Enemy `E` |
